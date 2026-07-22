@@ -1,0 +1,6 @@
+config {
+    type: "table",
+    schema: "thelook_ecommerce_demo2"
+}
+
+SELECT * FROM ${ref("thelook_ecommerce", "orders")}
