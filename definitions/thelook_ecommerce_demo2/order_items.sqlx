@@ -1,6 +1,65 @@
 config {
-    type: "table",
-    schema: "thelook_ecommerce_demo2"
+  type: "table",
+  schema: "thelook_ecommerce_demo2",
+  name: "order_items",
+  description: "Staging table for order items, cleaned, deduplicated, and enriched.",
+  tags: ["auto-cleaning"],
+  columns: {
+    id: "Unique identifier for each order item line.",
+    order_id: "Reference to the order.",
+    user_id: "Reference to the user.",
+    product_id: "Reference to the product.",
+    inventory_item_id: "Reference to the inventory item.",
+    status: "Current status of the order item, trimmed.",
+    created_at: "Timestamp of order item creation.",
+    shipped_at: "Timestamp when the order item was shipped.",
+    delivered_at: "Timestamp when the order item was delivered.",
+    returned_at: "Timestamp when the order item was returned.",
+    sale_price: "Sale price of the order item.",
+    is_delivered: "Boolean flag indicating if the item has been delivered.",
+    is_returned: "Boolean flag indicating if the item has been returned."
+  },
+  metadata: {
+    overview: "This table contains individual order item transactions, trimmed, deduplicated, and enriched with delivery and return flags. Data quality rules: id must be unique and non-null.",
+    extraProperties: {
+      generic: {
+        type: "staging table",
+        system: "ecommerce_orders"
+      }
+    }
+  }
 }
 
-SELECT * FROM ${ref("thelook_ecommerce", "order_items")}
+SELECT
+  id,
+  order_id,
+  user_id,
+  product_id,
+  inventory_item_id,
+  status,
+  created_at,
+  shipped_at,
+  delivered_at,
+  returned_at,
+  sale_price,
+  is_delivered,
+  is_returned
+FROM (
+  SELECT
+    id,
+    order_id,
+    user_id,
+    product_id,
+    inventory_item_id,
+    TRIM(status) AS status,
+    created_at,
+    shipped_at,
+    delivered_at,
+    returned_at,
+    sale_price,
+    IF(delivered_at IS NOT NULL, TRUE, FALSE) AS is_delivered,
+    IF(returned_at IS NOT NULL, TRUE, FALSE) AS is_returned,
+    ROW_NUMBER() OVER(PARTITION BY id ORDER BY created_at DESC) as rn
+  FROM ${ref("thelook_ecommerce", "order_items")}
+)
+WHERE rn = 1

@@ -1,6 +1,53 @@
 config {
-    type: "table",
-    schema: "thelook_ecommerce_demo2"
+  type: "table",
+  schema: "thelook_ecommerce_demo2",
+  name: "products",
+  description: "Staging table for products, cleaned and deduplicated.",
+  tags: ["auto-cleaning"],
+  columns: {
+    id: "Unique identifier for each product.",
+    cost: "Product cost.",
+    category: "Product category, trimmed.",
+    name: "Product name, trimmed.",
+    brand: "Product brand, trimmed.",
+    retail_price: "Product retail price.",
+    department: "Product department, trimmed.",
+    sku: "Product SKU identifier, trimmed.",
+    distribution_center_id: "Reference to distribution center."
+  },
+  metadata: {
+    overview: "This table contains product catalog details, with duplicates removed and string fields trimmed. Data quality rules: id must be unique and non-null.",
+    extraProperties: {
+      generic: {
+        type: "staging table",
+        system: "ecommerce_products"
+      }
+    }
+  }
 }
 
-SELECT * FROM ${ref("thelook_ecommerce", "products")}
+SELECT
+  id,
+  cost,
+  category,
+  name,
+  brand,
+  retail_price,
+  department,
+  sku,
+  distribution_center_id
+FROM (
+  SELECT
+    id,
+    cost,
+    TRIM(category) AS category,
+    TRIM(name) AS name,
+    TRIM(brand) AS brand,
+    retail_price,
+    TRIM(department) AS department,
+    TRIM(sku) AS sku,
+    distribution_center_id,
+    ROW_NUMBER() OVER(PARTITION BY id ORDER BY name DESC, cost DESC) as rn
+  FROM ${ref("thelook_ecommerce", "products")}
+)
+WHERE rn = 1

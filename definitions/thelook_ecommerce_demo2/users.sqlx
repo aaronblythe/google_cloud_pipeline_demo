@@ -1,6 +1,71 @@
 config {
-    type: "table",
-    schema: "thelook_ecommerce_demo2"
+  type: "table",
+  schema: "thelook_ecommerce_demo2",
+  name: "users",
+  description: "Staging table for users, cleaned and deduplicated.",
+  tags: ["auto-cleaning"],
+  columns: {
+    id: "Unique identifier for each user.",
+    first_name: "User's first name, trimmed.",
+    last_name: "User's last name, trimmed.",
+    email: "User's email address, trimmed.",
+    age: "User's age.",
+    gender: "User's gender, trimmed.",
+    state: "User's state, trimmed.",
+    street_address: "User's street address, trimmed.",
+    postal_code: "User's postal code, trimmed.",
+    city: "User's city, trimmed.",
+    country: "User's country, trimmed.",
+    latitude: "User's latitude coordinate.",
+    longitude: "User's longitude coordinate.",
+    traffic_source: "Source of user traffic, trimmed.",
+    created_at: "Timestamp of user account creation."
+  },
+  metadata: {
+    overview: "This table contains user profiles, with duplicates removed and string fields trimmed. Data quality rules: id must be unique and non-null.",
+    extraProperties: {
+      generic: {
+        type: "staging table",
+        system: "ecommerce_users"
+      }
+    }
+  }
 }
 
-SELECT * FROM ${ref("thelook_ecommerce", "users")}
+SELECT
+  id,
+  first_name,
+  last_name,
+  email,
+  age,
+  gender,
+  state,
+  street_address,
+  postal_code,
+  city,
+  country,
+  latitude,
+  longitude,
+  traffic_source,
+  created_at
+FROM (
+  SELECT
+    id,
+    TRIM(first_name) AS first_name,
+    TRIM(last_name) AS last_name,
+    TRIM(email) AS email,
+    age,
+    TRIM(gender) AS gender,
+    TRIM(state) AS state,
+    TRIM(street_address) AS street_address,
+    TRIM(postal_code) AS postal_code,
+    TRIM(city) AS city,
+    TRIM(country) AS country,
+    latitude,
+    longitude,
+    TRIM(traffic_source) AS traffic_source,
+    created_at,
+    ROW_NUMBER() OVER(PARTITION BY id ORDER BY created_at DESC) as rn
+  FROM ${ref("thelook_ecommerce", "users")}
+)
+WHERE rn = 1
